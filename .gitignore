@@ -1,0 +1,60 @@
+# === Environment & Secrets ===
+.env
+.env.*
+
+# === Python ===
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# === Virtual Environment ===
+.venv/
+
+# === Local LLM Model Weights ===
+Models/
+*.gguf
+
+# === Runtime Sandbox Artifacts ===
+sandbox/
+sandbox/skill_exec_*.py
+sandbox/run_*.py
+sandbox/_*/
+sandbox/*.txt
+routing_events.jsonl
+dag_trace.txt
+
+# === Local Corpora / Large Inputs ===
+cortex_dropzone/
+cortex_dropzone_temp/
+
+# === Vector DB & Data Stores ===
+cortex_store/
+data/cortex_store/
+*.sqlite3
+data/cortex_manifest.json
+data/cortex_source_tags.json
+data/episodic_ledger.json
+data/game_state.json
+data/routing_weights.json
+data/todo_list.json
+
+# === Chainlit ===
+.chainlit/
+
+# === Benchmarks ===
+.benchmarks/
+
+# === IDE ===
+.vscode/
+.idea/
+
+# === OS ===
+Thumbs.db
+.DS_Store
+
+# === LLM Server Binaries ===
+llama-b9415-bin-win-cuda-12.4-x64/
+tools/llama.cpp/

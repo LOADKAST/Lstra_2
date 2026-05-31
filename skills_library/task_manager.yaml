@@ -1,0 +1,9 @@
+created_at: '2026-05-30T05:11:36.933757Z'
+description: Manages lists of user tasks (add, complete, list).
+failure_count: 2
+filename: task_manager.py
+hash: 45eaa65c4c73b0aa99e6f2a8d5bd31d4d57c4920303127813af84051499f02c5
+last_error: ''
+last_updated: '2026-05-30T05:52:57.608240Z'
+success_count: 2
+name: task_manager

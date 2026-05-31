@@ -1,0 +1,13 @@
+{
+  "entries": {},
+  "last_cycle_stats": {
+    "boosted_updates": 0,
+    "last_processed_at": "2026-05-31T16:56:07.446031Z",
+    "negative_updates": 0,
+    "positive_updates": 0,
+    "processed_events": 0,
+    "purged_entries": 0
+  },
+  "updated_at": "2026-05-31T16:56:07.446031Z",
+  "version": 2
+}

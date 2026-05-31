@@ -1,0 +1,28 @@
+{
+  "intelligence_brief": {
+    "description": "Multi-Step Intelligence Briefing (Cortex -> Web Search -> Python Sandbox)",
+    "steps": [
+      {
+        "name": "cortex_retrieval",
+        "skill": "live_news",
+        "args": {
+          "query": "{{topic}} internal constraints"
+        }
+      },
+      {
+        "name": "web_execution",
+        "skill": "live_news",
+        "args": {
+          "query": "{{topic}} latest news"
+        }
+      },
+      {
+        "name": "sandbox_synthesis",
+        "skill": "word_freq_counter",
+        "args": {
+          "text": "{{cortex_retrieval.output}} and {{web_execution.output}}"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+created_at: '2026-05-30T05:11:36.933757Z'
+description: Conducts research steps over local data.
+failure_count: 3
+filename: research_agent.py
+hash: 56d9496c04277df4ddfb291664c54c2baa17577dc99e2b32960deec744525dc7
+last_error: ''
+last_updated: '2026-05-31T17:01:11.031183Z'
+success_count: 12
+name: research_agent
