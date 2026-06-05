@@ -1,5 +1,34 @@
 {
-  "entries": {},
+  "entries": {
+    "i need": {
+      "evidence_count": 1,
+      "last_updated": "2026-05-31T21:22:18.494057Z",
+      "source": "auto_tagger",
+      "target_intent": "query_cortex",
+      "weight": 0.75
+    },
+    "need to": {
+      "evidence_count": 1,
+      "last_updated": "2026-05-31T21:22:18.494057Z",
+      "source": "auto_tagger",
+      "target_intent": "query_cortex",
+      "weight": 0.75
+    },
+    "scratchpad": {
+      "evidence_count": 1,
+      "last_updated": "2026-05-31T21:22:18.494057Z",
+      "source": "auto_tagger",
+      "target_intent": "query_cortex",
+      "weight": 0.75
+    },
+    "to buy": {
+      "evidence_count": 1,
+      "last_updated": "2026-05-31T21:22:18.494057Z",
+      "source": "auto_tagger",
+      "target_intent": "query_cortex",
+      "weight": 0.75
+    }
+  },
   "last_cycle_stats": {
     "boosted_updates": 0,
     "last_processed_at": "2026-05-31T16:56:07.446031Z",
@@ -8,6 +37,6 @@
     "processed_events": 0,
     "purged_entries": 0
   },
-  "updated_at": "2026-05-31T16:56:07.446031Z",
+  "updated_at": "2026-05-31T21:22:18.494057Z",
   "version": 2
 }

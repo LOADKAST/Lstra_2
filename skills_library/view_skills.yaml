@@ -1,0 +1,10 @@
+filename: view_skills.py
+description: Retrieves a list of all currently registered tools and skills available
+  to the AI.
+created_at: '2026-06-03T04:20:03.436917Z'
+last_updated: '2026-06-03T04:20:03.436917Z'
+success_count: 0
+failure_count: 0
+last_error: ''
+hash: babf8f402e4908a3d761dcaacc176a96550d9ffb1286e161f0240c473d59c35c
+name: view_skills

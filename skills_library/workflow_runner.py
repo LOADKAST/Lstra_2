@@ -166,6 +166,30 @@ def run(args: Dict[str, Any]) -> str:
         
         # ========== WORKFLOW: unknown ==========
         else:
+            from application.dag_executor import DynamicDAGExecutor
+            
+            dag_file = Path(__file__).resolve().parent.parent / "data" / "dag_templates.json"
+            if dag_file.exists():
+                with open(dag_file, "r", encoding="utf-8") as f:
+                    templates = json.load(f)
+                
+                if workflow_name in templates:
+                    executor = DynamicDAGExecutor(session_id=session_id)
+                    # We pass the template dict as a json string that executor expects
+                    dag_json_str = json.dumps(templates[workflow_name])
+                    
+                    execution_trace.append({"step": 1, "action": f"Executing DAG template '{workflow_name}' via DynamicDAGExecutor..."})
+                    
+                    # Ensure workflow_params is passed to execute_graph for variable interpolation
+                    dag_output = executor.execute_graph(dag_json_str, workflow_params)
+                    
+                    return json.dumps({
+                        "status": "success",
+                        "workflow": workflow_name,
+                        "session_id": session_id,
+                        "dag_output": dag_output
+                    })
+            
             return json.dumps({
                 "status": "error",
                 "reason": f"Unknown workflow: {workflow_name}",

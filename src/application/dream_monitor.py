@@ -2,6 +2,7 @@ import ast
 import json
 import threading
 import time
+import psutil
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -17,6 +18,48 @@ OPENAI_MAX_RETRIES = 0
 def _ensure_ledger_exists(ledger_path: Path) -> None:
     if not ledger_path.exists():
         ledger_path.write_text("[]", encoding="utf-8")
+
+def _check_gpu_safe() -> bool:
+    """Queries NVIDIA GPU for VRAM, Utilization, and Temperature."""
+    import subprocess
+    try:
+        # Fetch memory.used, memory.total, utilization.gpu, temperature.gpu
+        result = subprocess.check_output(
+            ["nvidia-smi", "--query-gpu=memory.used,memory.total,utilization.gpu,temperature.gpu", "--format=csv,nounits,noheader"], 
+            encoding="utf-8",
+            timeout=2
+        )
+        used, total, util, temp = map(int, result.strip().split(','))
+        vram_percent = (used / total) * 100
+        
+        # Abort if VRAM > 85%, 3D Utilization > 80%, or Temp > 80C
+        if vram_percent >= 85.0 or util >= 80 or temp >= 80:
+            print(f"[DREAM GOVERNOR] GPU busy or too hot (VRAM: {vram_percent:.1f}%, Util: {util}%, Temp: {temp}C). Aborting.")
+            return False
+            
+        return True 
+    except Exception:
+        # Fallback to True if no NVIDIA GPU is detected or command fails
+        return True 
+
+def _is_safe_to_dream() -> bool:
+    """Compute Governor: Prevents background tasks from crashing the host OS."""
+    try:
+        cpu_load = psutil.cpu_percent(interval=1)
+        mem_info = psutil.virtual_memory()
+        
+        # Abort if CPU is over 85% or RAM is over 90% utilized
+        if cpu_load > 85.0 or mem_info.percent > 90.0:
+            return False
+            
+        # Abort if GPU is overloaded or running too hot
+        if not _check_gpu_safe():
+            return False
+            
+        return True
+    except Exception as e:
+        print(f"[DREAM GOVERNOR ERROR] {e}")
+        return False
 
 
 def load_ledger_entries(ledger_path: Path) -> List[Dict[str, Any]]:
@@ -82,14 +125,53 @@ class DreamMonitor:
             self.has_dreamed_this_session = False
 
     def _monitor_loop(self) -> None:
+        has_warned_load = False
         while True:
             time.sleep(self.check_interval_seconds)
             with self._state_lock:
                 idle_for = time.time() - self.last_activity_time
                 already_dreamed = self.has_dreamed_this_session
+                if idle_for < self.idle_seconds:
+                    has_warned_load = False
 
             if idle_for >= self.idle_seconds and not already_dreamed:
-                self.run_dream_cycle()
+                if _is_safe_to_dream():
+                    print("\n[DREAM MODE] Hardware homeostasis confirmed. Initiating Dream cycles...")
+                    
+                    # 1. Cognitive Self-Reflection Cycle
+                    self.run_dream_cycle()
+                    
+                    # 2. Skill Auto-Correction Cycle
+                    try:
+                        from application.auto_coder import AutoCoder
+                        coder = AutoCoder()
+                        coder.run_auto_correction_cycle()
+                    except Exception as e:
+                        print(f"[DREAM MODE] AutoCoder cycle failed: {e}")
+                        
+                    # --- ASTRA 4.0: SKILL FORGE CYCLE ---
+                    try:
+                        from application.skill_forge import SkillForge
+                        forge = SkillForge()
+                        forge.run_forge_cycle()
+                    except Exception as e:
+                        print(f"[DREAM MODE] Skill Forge cycle failed: {e}")
+                    # ------------------------------------
+                        
+                    # 3. Predictive Pre-Caching Cycle
+                    try:
+                        from application.predictive_engine import PredictiveEngine
+                        chrono = PredictiveEngine(target_hour=4)
+                        import threading
+                        threading.Thread(target=chrono.run_predictive_schedules, daemon=True, name="PredictiveEngine").start()
+                    except Exception as e:
+                        print(f"[DREAM MODE] PredictiveEngine cycle failed: {e}")
+                        
+
+                else:
+                    if not has_warned_load:
+                        print("\n[DREAM MODE] Heavy OS load detected. Deferring cognitive cycles.")
+                        has_warned_load = True
 
     def _parse_triple(self, raw_content: str) -> Optional[Dict[str, str]]:
         cleaned = raw_content.strip()
@@ -206,14 +288,7 @@ class DreamMonitor:
                 f"purged={cycle_stats.get('purged_entries', 0)})."
             )
 
-            # --- Semantic Compaction Hook ---
-            try:
-                from domain.memory import MemoryManager
-                mm = MemoryManager(ledger_path=self.ledger_path)
-                mm.compact_ledger(llm_client=self._client, threshold=10) # 10 for testing/compaction phase
-            except Exception as exc:
-                print(f"[DREAM MODE] Ledger compaction failed: {exc}")
-            # --------------------------------
+
         finally:
             with self._state_lock:
                 self.has_dreamed_this_session = True

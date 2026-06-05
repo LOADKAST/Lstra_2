@@ -1,0 +1,9 @@
+filename: compound_interest_calculator.py
+description: Calculates compound interest over time and returns formatted results
+created_at: '2026-06-05T05:20:41.456670Z'
+last_updated: '2026-06-05T05:21:03.394522Z'
+success_count: 0
+failure_count: 0
+last_error: ''
+hash: c89308d23ce30cd79cbf12c2168a56ae45effd1b477b312689581e480274458a
+name: compound_interest_calculator

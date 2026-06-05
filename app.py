@@ -23,14 +23,14 @@ from application.intent_router import (
 )
 from domain.memory import MemoryManager
 from skill_factory import run_skill
-from infrastructure.cortex_db import CortexDB
+from infrastructure.cortex_db import CortexGraphDB
 
 from main import start_llm_server, stop_llm_server
 start_llm_server()
 
 # Initialize memory and cortex for the web session
 memory = MemoryManager()
-cortex = CortexDB()
+cortex = CortexGraphDB()
 
 @cl.on_chat_start
 async def start():

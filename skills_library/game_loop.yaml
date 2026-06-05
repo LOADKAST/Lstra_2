@@ -1,9 +1,9 @@
-created_at: '2026-05-30T05:11:36.933757Z'
-description: Core game loop manager for quiz and fill-in-the-blank games.
-failure_count: 2
 filename: game_loop.py
-hash: 4b26bfece8b363ff5db8dd8f9a08d0c4c98133e1a6703b5467695ea0b3658cc4
-last_error: ''
+description: Core game loop manager for quiz and fill-in-the-blank games.
+created_at: '2026-05-30T05:11:36.933757Z'
 last_updated: '2026-05-30T05:52:26.964642Z'
 success_count: 2
+failure_count: 2
+last_error: ''
+hash: 4b26bfece8b363ff5db8dd8f9a08d0c4c98133e1a6703b5467695ea0b3658cc4
 name: game_loop

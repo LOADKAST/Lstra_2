@@ -250,7 +250,11 @@ class WebEngine:
                 raw = response.read(PAGE_FETCH_MAX_BYTES)
 
                 if content_encoding == "gzip":
-                    raw = gzip.decompress(raw)
+                    try:
+                        raw = gzip.decompress(raw)
+                    except (EOFError, zlib.error, OSError) as e:
+                        print(f"[WEB ENGINE] Warning: Gzip decompression failed for {url}. Skipping source.")
+                        return ""
                 elif content_encoding == "deflate":
                     try:
                         raw = zlib.decompress(raw)
@@ -264,6 +268,7 @@ class WebEngine:
             ValueError,
             zlib.error,
             gzip.BadGzipFile,
+            EOFError,
         ):
             return ""
 
@@ -290,21 +295,27 @@ class WebEngine:
         if not cleaned:
             return ""
 
+        # 1. Strip conversational prefixes and fillers
         cleaned = WEB_QUERY_PREFIX_PATTERN.sub("", cleaned)
-        cleaned = re.sub(r"\s+", " ", cleaned).strip()
-
+        filler_phrases = ["give me a ", "search the web for ", "do a websearch on ", "today stocks", "look up "]
         lowered = cleaned.lower()
+        for phrase in filler_phrases:
+            lowered = lowered.replace(phrase, "")
+
+        # 2. Collapse extra spaces
+        lowered = re.sub(r"\s+", " ", lowered).strip()
+
+        # 3. Apply Typo Fixes
         for typo, fixed in COMMON_QUERY_TYPO_FIXES.items():
             lowered = re.sub(rf"\b{re.escape(typo)}\b", fixed, lowered)
 
+        # 4. Scope Injection (US News)
         has_us_scope = any(
             token in lowered
             for token in ("united states", "u.s.", "us ", " usa", "america")
         )
-
         if "national news" in lowered and not has_us_scope:
             lowered = f"{lowered} united states"
-
         if (
             "local news" in lowered
             and " for " not in lowered

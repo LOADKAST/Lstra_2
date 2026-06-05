@@ -1,0 +1,2 @@
+with open('../../data/cortex_dropzone/aapl_report.md', 'w') as f:
+    f.write('# Apple Stock Report\n\n**Current Price:** $311.15\n\n**Date:** 2026-06-04\n\n**Symbol:** AAPL\n\n**Company:** Apple Inc.\n\n**Market:** NASDAQ')

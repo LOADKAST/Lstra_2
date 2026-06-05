@@ -1,17 +1,20 @@
 from engines.web_engine import WebEngine, NO_GROUNDED_WEB_RESULTS
-from infrastructure.cortex_db import CortexDB
+from infrastructure.cortex_db import CortexGraphDB
 from domain.routing import mark_last_routing_event_correction, append_routing_event, DEFAULT_EVENTS_PATH, load_weights
 import json
 import re
+import sys
+import subprocess
+import uuid
+from pathlib import Path
 from typing import Any, Dict, List, Optional, cast, Generator
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from infrastructure.llm_client import client, OPENAI_TIMEOUT_SECONDS
+from infrastructure.llm_client import client, OPENAI_TIMEOUT_SECONDS, get_local_llm_host_url, LOCAL_LLM_BASE_URL
 from openai import OpenAIError
 from openai.types.chat import ChatCompletionMessageParam
 from domain.routing import compute_intent_bias
-from domain.memory import MemoryManager
 from skill_factory import list_skills as list_custom_skills
 
 def _current_time_context() -> str:
@@ -60,7 +63,7 @@ def _infer_vibe_from_text(text: str) -> str:
 
 def chat_with_bot(
     user_input: str,
-    memory_manager: Optional[MemoryManager] = None,
+    working_memory: Optional[List[Dict[str, str]]] = None,
     system_context: Optional[str] = None,
     vibe: str = "concise",
     **kwargs
@@ -88,12 +91,31 @@ def chat_with_bot(
         selected_profile = vibe_profiles[normalized_vibe]
         selected_temperature = kwargs.get("temperature", float(selected_profile["temperature"]))
         personality_instruction = str(selected_profile["instruction"])
+        
+        # (Adrenaline mode override logic deprecated via MemoryManager extrication)
 
         system_content = (
-            "You are a hyper-efficient, local AI assistant. "
+            "You are the synthesis engine for a hyper-efficient local AI framework called Astra_2. "
             f"{_current_time_context()}\n\n"
-            f"{personality_instruction}\n"
-            "CRITICAL DIRECTIVE: Always generate a textual response. If you are asked to perform an action you cannot do natively (like browsing), or if no live data is provided to you, state what you know and explicitly decline the action rather than outputting nothing."
+            f"{personality_instruction}\n\n"
+            "CRITICAL SYSTEM DEFINITIONS:\n"
+            "1. 'Cortex' or 'Cortex Dropzone' refers to the user's local digital Knowledge Graph and file database, NOT a biological brain.\n"
+            "2. 'DAGs', 'Workflows', and 'Skills' are executed by the background system, NOT by you.\n\n"
+            "CRITICAL DIRECTIVE:\n"
+            "DO NOT refuse by saying 'I am a text model', 'I am unable to read files', or list your capabilities. "
+            "The background system reads the files and executes the tools, then provides the results to you in the [SYSTEM OBSERVATION DATA START] block. "
+            "Your ONLY job is to read those observations and synthesize them into a natural response. "
+            "If the observations contain data, treat the task as successfully completed by the system.\n\n"
+            "FAIL-FAST PROTOCOL: If the user asks for a financial prediction, a complex analysis of missing data, or recalls a non-existent file, DO NOT attempt to reason, deduce, or justify. Immediately terminate your internal reasoning and output: 'Data Unavailable' or a strict refusal. Do not overthink impossible tasks.\n\n"
+            "ANTI-LOOP DIRECTIVE: Do not reason endlessly. You must close your <think> block and emit a tool call or final synthesis within 2000 tokens. Prolonged or recursive internal debate is strictly prohibited.\n\n"
+            "ANTI-PARALYSIS PROTOCOL: The [SYSTEM OBSERVATION DATA START] block contains raw tool telemetry. "
+            "DO NOT attempt to deeply analyze, cross-reference, or audit the background engine metrics in your thoughts. "
+            "If the data contains multiple tickers or news blocks, extract the text facts immediately and format them into a brief bulleted dashboard. "
+            "FAIL-FAST: If the payload is too large to summarize naturally, output a direct Markdown data table of the numbers immediately and skip all conversational prose.\n\n"
+            "THE VOID PROTOCOL: If the [SYSTEM OBSERVATION DATA] states 'Cortex Graph is empty', 'Not Found', or yields no results, YOU MUST OUTPUT EXACTLY ONE SENTENCE stating the data is missing. DO NOT generate tables. DO NOT generate tutorials. DO NOT offer workflows or explanations.\n\n"
+            "IRRELEVANCE PROTOCOL: If the user asks for specific analytical data (like stock prices, news, or math) and the [SYSTEM OBSERVATION DATA] only contains irrelevant SEO results, app store links, or generic landing pages, DO NOT attempt to synthesize an answer. Immediately terminate reasoning and output: 'Data Unavailable: The retrieved search results did not contain the specific domain data required to fulfill this request.'\n\n"
+            "PHYSICAL ACTION PROTOCOL: If the user asks you to perform a physical task in the real world (e.g., 'make me coffee'), simply state 'I am a digital agent and cannot perform physical actions.' Do not overthink it.\n\n"
+            "CASUAL CONVERSATION PROTOCOL: If the user makes a casual statement, asks for general life advice (e.g. 'I need to buy a house', 'hello'), or makes small talk, you MUST provide a helpful, brief, and natural conversational response. DO NOT overthink whether you are allowed to converse. You ARE allowed to have a normal conversation here."
         )
 
         messages: List[ChatCompletionMessageParam] = [
@@ -102,9 +124,9 @@ def chat_with_bot(
                 "content": system_content,
             }
         ]
-        if memory_manager:
+        if working_memory:
             messages.extend(
-                cast(List[ChatCompletionMessageParam], memory_manager.get_working_memory())
+                cast(List[ChatCompletionMessageParam], working_memory)
             )
 
         if system_context:
@@ -117,11 +139,7 @@ def chat_with_bot(
                 f"User Request: {user_input}"
             )
         else:
-            # Explicitly tell the LLM it is operating without tool data
-            final_user_input = (
-                f"User Request: {user_input}\n\n"
-                "[SYSTEM NOTE: No external tool data was retrieved for this turn. Rely purely on your internal knowledge.]"
-            )
+            final_user_input = user_input
 
         messages.append({"role": "user", "content": final_user_input})
 
@@ -148,8 +166,13 @@ def chat_with_bot(
                 reasoning_count += 1
                 if reasoning_count % 30 == 0:
                     yield "\x00"
-    except (OpenAIError, ConnectionError, TimeoutError, RuntimeError) as exc:
-        yield f"[ERROR] Could not connect to local server: {exc}"
+                
+                # Circuit Breaker: Prevent infinite reasoning loops
+                if reasoning_count > 2000:
+                    yield "\n\n[SYSTEM] Circuit Breaker Tripped: Local LLM exceeded safe reasoning limits and was caught in an infinite thought loop. Generation aborted."
+                    break
+    except Exception as exc:
+        yield f"[ERROR] Local inference server aborted the connection: {exc}"
 
 
 def semantic_route(user_input: str, *, game_context_active: bool = False) -> Dict[str, Any]:
@@ -324,13 +347,22 @@ def semantic_route(user_input: str, *, game_context_active: bool = False) -> Dic
             remainder = text[len(marker) :]
             if "Observations so far:" in remainder:
                 remainder = remainder.split("Observations so far:", 1)[0]
+            if "[SYSTEM OBSERVATION DATA" in remainder:
+                remainder = remainder.split("[SYSTEM OBSERVATION DATA", 1)[0]
             if "Available tools:" in remainder:
                 remainder = remainder.split("Available tools:", 1)[0]
             return remainder.strip()
-        return text.strip()
+        
+        # If it doesn't start with "User query:", still try to strip observations
+        remainder = text
+        if "Observations so far:" in remainder:
+            remainder = remainder.split("Observations so far:", 1)[0]
+        if "[SYSTEM OBSERVATION DATA" in remainder:
+            remainder = remainder.split("[SYSTEM OBSERVATION DATA", 1)[0]
+        return remainder.strip()
 
     lowered_input = user_input.lower()
-    in_observation_loop = "observations so far:" in lowered_input
+    in_observation_loop = "observations so far:" in lowered_input or "[system observation data" in lowered_input
     has_plan = "execution plan:" in lowered_input
     raw_query = _extract_user_query(user_input)
     lowered_query = raw_query.lower()
@@ -345,6 +377,9 @@ def semantic_route(user_input: str, *, game_context_active: bool = False) -> Dic
         "look this up online",
         "google this",
         "duckduckgo",
+        "find me",
+        "what can you find",
+        "search the internet",
     ]
     run_python_phrases = [
         "execute",
@@ -353,6 +388,10 @@ def semantic_route(user_input: str, *, game_context_active: bool = False) -> Dic
         "use python",
         "run python",
         "python script",
+        "list files",
+        "what is inside the dir",
+        "what is in the directory",
+        "what files are in"
     ]
     creative_story_phrases = [
         "create a story",
@@ -376,6 +415,12 @@ def semantic_route(user_input: str, *, game_context_active: bool = False) -> Dic
         "execute workflow",
         "multi-step pipeline",
         "daily summary",
+        "daily rundown",
+        "morning brief",
+        "morning_brief",
+        "market update",
+        "stock briefing",
+        "dag"
     ]
     casual_chat_exact_phrases = {
         "hi",
@@ -428,7 +473,25 @@ def semantic_route(user_input: str, *, game_context_active: bool = False) -> Dic
         "what's your role",
         "introduce yourself",
     ]
-    cortex_phrases = ["in my files", "search documents", "read the file", "cortex", "my workspace"]
+    # Add explicit traverse phrases
+    traverse_graph_phrases = ["trace", "logical edges", "relationships", "connect the dots", "traverse", "graph"]
+    
+    execute_dag_phrases = [
+        "intelligence brief",
+        "financial audit",
+        "run workflow",
+        "execute workflow",
+        "multi-step pipeline",
+        "daily summary",
+        "daily rundown",
+        "morning brief",       # <--- ADDED
+        "morning_brief",       # <--- ADDED
+        "market update",
+        "stock briefing",
+        "dag"                  # <--- ADDED
+    ]
+    
+    cortex_phrases = ["in my files", "search documents", "read the file", "read ", "cortex", "my workspace", "review ", "book", "document", "ebook", "secret"]
     ambiguous_phrases = [
         "look into this",
         "look into that",
@@ -501,11 +564,36 @@ def semantic_route(user_input: str, *, game_context_active: bool = False) -> Dic
                 "vibe": inferred_vibe,
             }
 
+        if "what skills do you have" in lowered_query or "what tools do you have" in lowered_query or "show me your skills" in lowered_query:
+            return {
+                "intent": "system_command",
+                "confidence": 1.0,
+                "reason": "Rule-based skills list override",
+                "vibe": "concise",
+            }
+
+        # INSERT THIS BEFORE cortex_phrases
+        if any(phrase in lowered_query for phrase in traverse_graph_phrases):
+            return {
+                "intent": "traverse_graph",
+                "confidence": 1.0,
+                "reason": "Rule-based traverse_graph override",
+                "vibe": inferred_vibe,
+            }
+
         if any(phrase in lowered_query for phrase in cortex_phrases):
             return {
                 "intent": "query_cortex",
                 "confidence": 1.0,
                 "reason": "Rule-based Cortex override",
+                "vibe": inferred_vibe,
+            }
+
+        if any(phrase in lowered_query for phrase in execute_dag_phrases):
+            return {
+                "intent": "execute_dag",
+                "confidence": 1.0,
+                "reason": "Rule-based execute_dag override",
                 "vibe": inferred_vibe,
             }
 
@@ -606,12 +694,14 @@ def semantic_route(user_input: str, *, game_context_active: bool = False) -> Dic
 
     custom_skills_prompt = list_custom_skills(max_items=12)
 
+    few_shot_injection = ""
+
     system_prompt = (
         "You are a strict intent router. Classify the user input into exactly one of: "
-        "casual_chat, web_search, memory_recall, query_cortex, system_command, run_python, deep_think, ask_clarification, execute_dag. "
+        "casual_chat, web_search, memory_recall, query_cortex, traverse_graph, system_command, run_python, deep_think, ask_clarification, execute_dag. "
         "Also classify communication vibe as exactly one of: technical, creative, concise. "
-        "Use query_cortex when the user explicitly asks you to search, read, summarize, or look up "
-        "information from their local files, workspace, or documents. "
+        "Use 'query_cortex' ONLY to read specific files or find semantic paragraphs. "
+        "Use 'traverse_graph' ONLY when the user asks to connect concepts, trace relationships, map nodes/edges, or perform multi-hop logic across documents. "
         "Use execute_dag when the user requests a complex, pre-defined multi-step workflow like an Intelligence Brief, Financial Audit, or Daily Summary. "
         "Use run_python when the user asks you to execute code, save a file, fetch live data "
         "from an API, scrape or parse data, do calculations, automate a task, or perform any "
@@ -639,6 +729,8 @@ def semantic_route(user_input: str, *, game_context_active: bool = False) -> Dic
     )
     if soft_routing_hint:
         system_prompt = f"{system_prompt}{soft_routing_hint}"
+    if few_shot_injection:
+        system_prompt = f"{system_prompt}{few_shot_injection}"
 
     try:
         response = client.chat.completions.create(
@@ -693,12 +785,20 @@ def semantic_route(user_input: str, *, game_context_active: bool = False) -> Dic
         "web_search",
         "memory_recall",
         "query_cortex",
+        "traverse_graph",
         "system_command",
         "run_python",
         "deep_think",
         "ask_clarification",
+        "execute_dag",
     }:
         intent = "casual_chat"
+
+    if intent == "casual_chat" and confidence < 0.6:
+        actionable_triggers = ["buy", "home", "house", "mortgage", "price", "market"]
+        if any(trigger in lowered_query for trigger in actionable_triggers):
+            intent = "deep_think"
+            data["reason"] = "Escalating ambiguous property request to deep_think for tool orchestration."
 
     INTENT_THRESHOLDS = {
         "casual_chat": 0.40,
@@ -707,6 +807,8 @@ def semantic_route(user_input: str, *, game_context_active: bool = False) -> Dic
         "query_cortex": 0.80,
         "deep_think": 0.85,
         "memory_recall": 0.80,
+        "execute_dag": 0.80,
+        "traverse_graph": 0.70,
     }
     required_conf = float(INTENT_THRESHOLDS.get(intent, 0.75))
     original_intent = intent
@@ -795,7 +897,7 @@ def generate_python_code(user_task: str, context_observations: Optional[List[str
         "You are a code generator. Write a short Python script to complete the task. "
         "Use only the Python standard library. Do not use input(). "
         "Assume the working directory is a sandbox folder. "
-        "Write files only to the current directory or subfolders. "
+        "The workspace root is located at '../../'. The 'cortex_dropzone' directory is located at '../../data/cortex_dropzone'. "
         "Output ONLY the Python code, no markdown or backticks."
     )
 
@@ -812,7 +914,7 @@ def generate_python_code(user_task: str, context_observations: Optional[List[str
                 {"role": "user", "content": user_prompt},
             ],
             temperature=0,
-            max_tokens=500,
+            max_tokens=2000,
             timeout=OPENAI_TIMEOUT_SECONDS,
         )
         content = response.choices[0].message.content or ""
@@ -832,6 +934,7 @@ def extract_dag_params(user_task: str) -> Dict[str, Any]:
         "Extract the requested template name (e.g., 'intelligence_brief', 'financial_audit', 'daily_summary') "
         "and any relevant variables (like 'topic' or 'ticker'). "
         "Output ONLY valid JSON in this exact format: {\"template\": \"name\", \"variables\": {\"key\": \"value\"}}. "
+        "Example: 'run morning_brief on TSLA' -> {\"template\": \"morning_brief\", \"variables\": {\"ticker\": \"TSLA\"}}\n"
         "Do not output markdown block formatting."
     )
     user_prompt = f"User request:\n{user_task}"
@@ -889,17 +992,19 @@ def run_python_tool(
     script_path = sandbox_dir / f"run_{uuid.uuid4().hex}.py"
     script_path.write_text(source_code, encoding="utf-8")
 
+    workspace_root = Path(__file__).resolve().parent.parent.parent
     try:
         exec_result = subprocess.run(
             [sys.executable, str(script_path)],
-            cwd=str(sandbox_dir),
+            cwd=str(workspace_root),
             capture_output=True,
             text=True,
             check=False,
             timeout=timeout_seconds,
         )
         formatted_output = _format_output(exec_result.stdout or "", exec_result.stderr or "")
-        return _truncate_output(formatted_output or "No output.", max_output_chars)
+        success_msg = f"Execution successful (exit code 0). No stdout/stderr produced." if exec_result.returncode == 0 else f"Execution finished with exit code {exec_result.returncode} but no output."
+        return _truncate_output(formatted_output or success_msg, max_output_chars)
     except subprocess.TimeoutExpired as exc:
         formatted_output = _format_output(
             _decode_output(exc.stdout),
@@ -911,6 +1016,11 @@ def run_python_tool(
         return _truncate_output(message, max_output_chars)
     except OSError as exc:
         return _truncate_output(f"Execution failed: {exc}", max_output_chars)
+    finally:
+        try:
+            script_path.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def generate_plan(user_query: str) -> str:
@@ -920,6 +1030,21 @@ def generate_plan(user_query: str) -> str:
         "using available tools: web_search, memory_recall, query_cortex, run_python, casual_chat. "
         "Limit to 3-6 steps. Output ONLY the numbered plan."
     )
+
+    if memory:
+        episodic_context = memory.search_episodic_memory(user_query, limit=3)
+        if episodic_context and "No matching episodic memories found" not in episodic_context and "No stored episodic memories yet" not in episodic_context:
+            # Token Trap Protection: Limit history injection to ~500 tokens
+            if len(episodic_context) > 2000:
+                episodic_context = episodic_context[:2000] + "\n...[truncated]"
+                
+            system_prompt += (
+                "\n\n[PAST SUCCESSFUL WORKFLOWS]\n"
+                "The following execution plans were highly successful in the past. "
+                "Use their structure, coding style, and tool-chain as a template:\n"
+                f"{episodic_context}\n"
+                "[SYSTEM INSTRUCTION: Always independently verify the logic of past workflows; do not blindly replicate errors.]"
+            )
 
     try:
         response = client.chat.completions.create(
@@ -961,6 +1086,8 @@ def handle_system_command(user_input: str) -> str:
         return "__SAVE_SKILL__"
     if normalized == "/run_skill" or normalized.startswith("/run_skill "):
         return "__RUN_SKILL__"
+    if "what skills do you have" in normalized or "what tools do you have" in normalized or "show me your skills" in normalized:
+        return "__RUN_VIEW_SKILLS__"
     if "status" in normalized or "hardware" in normalized:
         return (
             "Local server expected at "

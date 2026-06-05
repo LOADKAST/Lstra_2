@@ -1,9 +1,9 @@
-created_at: '2026-05-31T00:36:23.691536Z'
-description: 'Local library skill: schedule_optimizer'
-failure_count: 0
 filename: schedule_optimizer.py
-hash: 434114c6f61b42040b32d525bc22f4befa2accc77cb485d5d0d49e27cece92c1
-last_error: ''
+description: 'Local library skill: schedule_optimizer'
+created_at: '2026-05-31T00:36:23.691536Z'
 last_updated: '2026-05-31T01:04:07.763360Z'
 success_count: 6
+failure_count: 0
+last_error: ''
+hash: 434114c6f61b42040b32d525bc22f4befa2accc77cb485d5d0d49e27cece92c1
 name: schedule_optimizer

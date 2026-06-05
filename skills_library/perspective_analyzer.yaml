@@ -1,9 +1,9 @@
-created_at: '2026-05-30T05:11:36.933757Z'
-description: Analyzes a topic from multiple perspectives.
-failure_count: 3
 filename: perspective_analyzer.py
-hash: bed1e3208aea55ae10892805f331f8c8780ecea1db1f0dd487683b2e5b143f5c
-last_error: ''
+description: Analyzes a topic from multiple perspectives.
+created_at: '2026-05-30T05:11:36.933757Z'
 last_updated: '2026-05-30T05:52:57.364447Z'
 success_count: 1
+failure_count: 3
+last_error: ''
+hash: bed1e3208aea55ae10892805f331f8c8780ecea1db1f0dd487683b2e5b143f5c
 name: perspective_analyzer

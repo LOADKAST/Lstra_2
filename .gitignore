@@ -2,44 +2,96 @@
 .env
 .env.*
 
-# === Python ===
-__pycache__/
-*.pyc
-*.pyo
-*.egg-info/
-dist/
-build/
-
-# === Virtual Environment ===
-.venv/
-
-# === Local LLM Model Weights ===
+# === Local LLM Model Weights & Third-Party Binaries ===
 Models/
 *.gguf
+llama-b9415-bin-win-cuda-12.4-x64/
+tools/llama.cpp/
 
 # === Runtime Sandbox Artifacts ===
-sandbox/
-sandbox/skill_exec_*.py
-sandbox/run_*.py
-sandbox/_*/
-sandbox/*.txt
+# Ignore all files in sandbox/ but keep the directory
+sandbox/*
+!sandbox/.gitkeep
 routing_events.jsonl
 dag_trace.txt
 
-# === Local Corpora / Large Inputs ===
-cortex_dropzone/
-cortex_dropzone_temp/
+# === Local Corpora & Database (Keep directory structures) ===
+# Dropzone
+data/cortex_dropzone/*
+!data/cortex_dropzone/.gitkeep
 
-# === Vector DB & Data Stores ===
-cortex_store/
+# Archive
+data/cortex_archive/*
+!data/cortex_archive/.gitkeep
+data/cortex_archive/consolidated/*
+!data/cortex_archive/consolidated/.gitkeep
+
+# Error
+data/cortex_error/*
+!data/cortex_error/.gitkeep
+
+# Proposals
+data/proposals/*
+!data/proposals/.gitkeep
+data/proposals/quarantine/*
+!data/proposals/quarantine/.gitkeep
+data/proposals/archive/*
+!data/proposals/archive/.gitkeep
+
+# Workflows
+data/workflows/*
+!data/workflows/.gitkeep
+
+# Vector DB
 data/cortex_store/
-*.sqlite3
+
+# === Dynamic State & JSON Databases ===
+# Ignore all dynamically generated JSON/JSONL state files in data/
+data/cortex_graph.json
 data/cortex_manifest.json
+data/cortex_provenance.json
 data/cortex_source_tags.json
 data/episodic_ledger.json
 data/game_state.json
-data/routing_weights.json
 data/todo_list.json
+data/routing_weights.json
+data/routing_events.jsonl
+data/sandbox_history.jsonl
+data/last_predictive_run.json
+data/budget_tracker.json
+data/skills_manifest.json
+data/embedding_spec.json
+data/lora_*.jsonl
+*.sqlite3
+
+# === Python & Virtual Environment ===
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
 
 # === Chainlit ===
 .chainlit/
@@ -47,14 +99,8 @@ data/todo_list.json
 # === Benchmarks ===
 .benchmarks/
 
-# === IDE ===
+# === IDE & OS Files ===
 .vscode/
 .idea/
-
-# === OS ===
 Thumbs.db
 .DS_Store
-
-# === LLM Server Binaries ===
-llama-b9415-bin-win-cuda-12.4-x64/
-tools/llama.cpp/

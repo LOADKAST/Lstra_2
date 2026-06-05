@@ -6,21 +6,81 @@
         "name": "cortex_retrieval",
         "skill": "live_news",
         "args": {
-          "query": "{{topic}} internal constraints"
+          "topic": "{{topic}} internal constraints"
         }
       },
       {
         "name": "web_execution",
         "skill": "live_news",
         "args": {
-          "query": "{{topic}} latest news"
+          "topic": "{{topic}} latest news"
         }
       },
       {
         "name": "sandbox_synthesis",
         "skill": "word_freq_counter",
         "args": {
-          "text": "{{cortex_retrieval.output}} and {{web_execution.output}}"
+          "path": "{{cortex_retrieval.output}} and {{web_execution.output}}"
+        }
+      }
+    ]
+  },
+  "morning_brief": {
+    "description": "Executive Morning Briefing Dashboard",
+    "steps": [
+      {
+        "name": "fetch_tasks",
+        "skill": "task_manager",
+        "args": {
+          "action": "list"
+        }
+      },
+      {
+        "name": "fetch_markets",
+        "skill": "live_stocks",
+        "args": {
+          "ticker": "{{ticker|AAPL,GOOG,MSFT}}"
+        }
+      },
+      {
+        "name": "fetch_news",
+        "skill": "live_news",
+        "args": {
+          "topic": "{{topic|artificial intelligence OR tech}}"
+        }
+      }
+    ]
+  },
+  "deep_research": {
+    "description": "Background Deep Researcher Workflow",
+    "steps": [
+      {
+        "name": "web_search_step",
+        "skill": "web_search_skill",
+        "args": {
+          "query": "{{topic}} comprehensive research"
+        }
+      },
+      {
+        "name": "cortex_search_step",
+        "skill": "cortex_skill",
+        "args": {
+          "query": "{{topic}}"
+        }
+      },
+      {
+        "name": "data_processing_step",
+        "skill": "python_skill",
+        "args": {
+          "code": "print(f'Processed data for {{topic}} from web and cortex:\\nWeb: {len(str(\"{{web_search_step.output}}\"))} bytes\\nCortex: {len(str(\"{{cortex_search_step.output}}\"))} bytes')"
+        }
+      },
+      {
+        "name": "synthesis_step",
+        "skill": "research_agent",
+        "args": {
+          "topic": "{{topic}}",
+          "max_tokens": 8000
         }
       }
     ]

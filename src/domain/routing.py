@@ -10,7 +10,7 @@ WORKSPACE_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = WORKSPACE_ROOT / "data"
 DEFAULT_WEIGHTS_PATH = DATA_DIR / "routing_weights.json"
 DEFAULT_EVENTS_PATH = DATA_DIR / "routing_events.jsonl"
-DEFAULT_SOURCE_TAGS_PATH = DATA_DIR / "cortex_store" / "source_tags.json"
+DEFAULT_SOURCE_TAGS_PATH = DATA_DIR / "cortex_source_tags.json"
 
 _RW_LOCK = threading.RLock()
 
@@ -680,20 +680,26 @@ def process_feedback_and_decay(
                     else:
                         boosted_updates += 1
 
+        PROTECTED_KEYWORDS = {"python", "search", "cortex", "memory", "skills"}
+        MIN_WEIGHT_FLOOR = 0.40
+
         purged_entries = 0
         for phrase in list(entries.keys()):
             normalized = _normalize_weight_entry(entries.get(phrase, {}))
             if normalized is None:
                 entries.pop(phrase, None)
+                purged_entries += 1
                 continue
 
-            normalized["weight"] = float(normalized["weight"]) * 0.995
-            normalized["last_updated"] = _utc_now_iso()
-            if float(normalized["weight"]) < 0.30:
-                entries.pop(phrase, None)
-                purged_entries += 1
-            else:
-                entries[phrase] = normalized
+            # Skip decay completely for critical core system phrases
+            if phrase not in PROTECTED_KEYWORDS:
+                decayed_weight = float(normalized["weight"]) * 0.995
+                
+                # Enforce a hard floor instead of purging the entry
+                normalized["weight"] = max(MIN_WEIGHT_FLOOR, decayed_weight)
+                normalized["last_updated"] = _utc_now_iso()
+            
+            entries[phrase] = normalized
 
         payload["entries"] = entries
         payload["updated_at"] = _utc_now_iso()
