@@ -14,11 +14,16 @@ sandbox/*
 !sandbox/.gitkeep
 routing_events.jsonl
 dag_trace.txt
+findings.json
 
 # === Local Corpora & Database (Keep directory structures) ===
-# Dropzone
+# Dropzones
 data/cortex_dropzone/*
 !data/cortex_dropzone/.gitkeep
+src/data/cortex_dropzone/*
+!src/data/cortex_dropzone/.gitkeep
+cortex_dropzone/*
+!cortex_dropzone/.gitkeep
 
 # Archive
 data/cortex_archive/*
@@ -44,6 +49,7 @@ data/workflows/*
 
 # Vector DB
 data/cortex_store/
+cortex_store/
 
 # === Dynamic State & JSON Databases ===
 # Ignore all dynamically generated JSON/JSONL state files in data/
@@ -63,6 +69,7 @@ data/skills_manifest.json
 data/embedding_spec.json
 data/lora_*.jsonl
 *.sqlite3
+data/ledger.json
 
 # === Python & Virtual Environment ===
 __pycache__/
